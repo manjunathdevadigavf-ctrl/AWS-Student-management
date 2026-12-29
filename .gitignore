@@ -1,0 +1,14 @@
+
+# Ignore installed packages
+node_modules/
+
+# Ignore AWS configuration and secrets
+.env
+
+# Ignore log files
+*.log
+npm-debug.log*
+
+# Ignore operating system files
+.DS_Store
+Thumbs.db

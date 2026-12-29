@@ -1,0 +1,114 @@
+
+body {
+    background: #f1f5f9;
+    font-family: Arial, sans-serif;
+}
+
+.main-card {
+    max-width: 850px;
+    margin: auto;
+    border: none;
+    border-radius: 15px;
+    overflow: hidden;
+}
+
+.card-header {
+    background: #0d6efd;
+    color: white;
+    padding: 25px;
+}
+
+.card-header h2 {
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.form-control {
+    padding: 11px;
+    border-radius: 8px;
+}
+
+.form-control:focus {
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.15);
+}
+
+.btn {
+    padding: 11px;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.user-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.user-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: white;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.user-info img {
+    width: 55px;
+    height: 55px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #e2e8f0;
+}
+
+.user-details {
+    overflow-wrap: anywhere;
+}
+
+.user-details h6 {
+    margin-bottom: 4px;
+    font-weight: 700;
+}
+
+.user-details small {
+    color: #64748b;
+}
+
+.user-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.user-actions button {
+    padding: 6px 12px;
+}
+
+@media (max-width: 576px) {
+
+    .user-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .user-actions {
+        width: 100%;
+    }
+
+    .user-actions button {
+        flex: 1;
+    }
+
+    .card-body {
+        padding: 20px !important;
+    }
+}
