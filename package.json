@@ -1,13 +1,21 @@
+
 {
   "name": "awsstudentapp",
   "version": "1.0.0",
-  "description": "",
+  "description": "Student Management System using Node.js and AWS S3 and DynamoDB",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node --check server.js"
   },
-  "keywords": [],
+  "keywords": [
+    "aws",
+    "nodejs",
+    "express",
+    "dynamodb",
+    "s3",
+    "student-management"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {

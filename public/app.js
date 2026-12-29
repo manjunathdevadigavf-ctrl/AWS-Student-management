@@ -1,6 +1,10 @@
 
 const API_URL = "/api/users";
 
+// =====================================
+// 1. DOM ELEMENTS
+// =====================================
+
 const userForm = document.getElementById("userForm");
 const userList = document.getElementById("userList");
 const loader = document.getElementById("loader");
@@ -9,37 +13,102 @@ const message = document.getElementById("message");
 const submitBtn = document.getElementById("submitBtn");
 const cancelEditBtn = document.getElementById("cancelEditBtn");
 
+const userIdInput = document.getElementById("userid");
+const nameInput = document.getElementById("name");
+const emailInput = document.getElementById("email");
+const imageInput = document.getElementById("image");
+const searchInput = document.getElementById("search");
+const refreshBtn = document.getElementById("refreshBtn");
+
 let users = [];
 let editingUserId = null;
+let messageTimer = null;
 
+const DEFAULT_IMAGE =
+    "https://placehold.co/55x55?text=User";
 
 // =====================================
-// 1. SHOW LOADER
+// 2. SHOW LOADER
 // =====================================
 
 function showLoader(show) {
     loader.hidden = !show;
 }
 
-
 // =====================================
-// 2. SHOW MESSAGE
+// 3. SHOW MESSAGE
 // =====================================
 
 function showMessage(text, type = "success") {
+
+    clearTimeout(messageTimer);
 
     message.textContent = text;
     message.className = `alert alert-${type}`;
     message.hidden = false;
 
-    setTimeout(() => {
+    messageTimer = setTimeout(() => {
         message.hidden = true;
     }, 4000);
 }
 
+// =====================================
+// 4. API RESPONSE HANDLER
+// =====================================
+
+async function handleResponse(response) {
+
+    const contentType =
+        response.headers.get("content-type") || "";
+
+    let result = {};
+
+    if (contentType.includes("application/json")) {
+        result = await response.json();
+    } else {
+        const text = await response.text();
+        result = { message: text };
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            result.message || `Server error: ${response.status}`
+        );
+    }
+
+    return result;
+}
 
 // =====================================
-// 3. RESET FORM
+// 5. NORMALIZE USER DATA
+// =====================================
+
+function normalizeUser(user) {
+
+    return {
+        UserID: String(
+            user.UserID ?? user.userId ?? user.userid ?? ""
+        ),
+
+        Name: String(
+            user.Name ?? user.name ?? ""
+        ),
+
+        Email: String(
+            user.Email ?? user.email ?? ""
+        ),
+
+        ImageURL:
+            user.ImageURL ??
+            user.imageURL ??
+            user.imageUrl ??
+            user.imageurl ??
+            ""
+    };
+}
+
+// =====================================
+// 6. RESET FORM
 // =====================================
 
 function resetForm() {
@@ -48,29 +117,29 @@ function resetForm() {
 
     editingUserId = null;
 
-    document.getElementById("userid").disabled = false;
+    userIdInput.disabled = false;
 
     submitBtn.textContent = "➕ Add User";
 
     cancelEditBtn.hidden = true;
 }
 
-
 // =====================================
-// 4. ADD OR UPDATE USER
+// 7. ADD OR UPDATE USER
 // =====================================
 
 userForm.addEventListener("submit", async function(event) {
 
     event.preventDefault();
 
-    const userId = document.getElementById("userid").value.trim();
-    const name = document.getElementById("name").value.trim();
-    const email = document.getElementById("email").value.trim();
+    if (submitBtn.disabled) return;
 
-    const image = document.getElementById("image").files[0];
+    const userId = userIdInput.value.trim();
+    const name = nameInput.value.trim();
+    const email = emailInput.value.trim();
 
-    // Validate fields
+    const image = imageInput.files[0];
+
     if (!userId || !name || !email) {
 
         showMessage(
@@ -81,7 +150,13 @@ userForm.addEventListener("submit", async function(event) {
         return;
     }
 
-    // Validate image
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+
+        showMessage("Please enter a valid email address.", "warning");
+
+        return;
+    }
+
     if (image) {
 
         const allowedTypes = [
@@ -116,69 +191,32 @@ userForm.addEventListener("submit", async function(event) {
 
     try {
 
-        let response;
+        const formData = new FormData();
 
-        if (editingUserId) {
+        formData.append("name", name);
+        formData.append("email", email);
 
-            // =================================
-            // UPDATE USER
-            // =================================
-
-            const formData = new FormData();
-
-            formData.append("name", name);
-            formData.append("email", email);
-
-            if (image) {
-                formData.append("image", image);
-            }
-
-            response = await fetch(
-                `${API_URL}/${encodeURIComponent(editingUserId)}`,
-                {
-                    method: "PUT",
-                    body: formData
-                }
-            );
-
-        } else {
-
-            // =================================
-            // ADD NEW USER
-            // =================================
-
-            const formData = new FormData();
-
-            // IMPORTANT:
-            // These names must match server.js
+        if (!editingUserId) {
             formData.append("userId", userId);
-            formData.append("name", name);
-            formData.append("email", email);
-
-            if (image) {
-                formData.append("image", image);
-            }
-
-            response = await fetch(API_URL, {
-                method: "POST",
-                body: formData
-            });
-
         }
 
-        const result = await response.json();
-
-        if (!response.ok) {
-
-            throw new Error(
-                result.message || "Request failed."
-            );
-
+        if (image) {
+            formData.append("image", image);
         }
+
+        const url = editingUserId
+            ? `${API_URL}/${encodeURIComponent(editingUserId)}`
+            : API_URL;
+
+        const response = await fetch(url, {
+            method: editingUserId ? "PUT" : "POST",
+            body: formData
+        });
+
+        const result = await handleResponse(response);
 
         showMessage(
-            result.message || "Operation successful!",
-            "success"
+            result.message || "Operation completed successfully!"
         );
 
         resetForm();
@@ -194,16 +232,13 @@ userForm.addEventListener("submit", async function(event) {
     } finally {
 
         showLoader(false);
-
         submitBtn.disabled = false;
-
     }
 
 });
 
-
 // =====================================
-// 5. GET ALL USERS
+// 8. GET ALL USERS
 // =====================================
 
 async function getUsers() {
@@ -214,20 +249,17 @@ async function getUsers() {
 
         const response = await fetch(API_URL);
 
-        const result = await response.json();
+        const result = await handleResponse(response);
 
-        if (!response.ok) {
+        const data = Array.isArray(result)
+            ? result
+            : result.users ?? result.Items ?? [];
 
-            throw new Error(
-                result.message || "Unable to fetch users."
-            );
-
+        if (!Array.isArray(data)) {
+            throw new Error("Invalid users response from server.");
         }
 
-        // Support both array and object responses
-        users = Array.isArray(result)
-            ? result
-            : (result.users || []);
+        users = data.map(normalizeUser);
 
         displayUsers(users);
 
@@ -243,26 +275,22 @@ async function getUsers() {
     } finally {
 
         showLoader(false);
-
     }
-
 }
 
-
 // =====================================
-// 6. DISPLAY USERS
+// 9. DISPLAY USERS
 // =====================================
 
 function displayUsers(data) {
 
     userList.replaceChildren();
 
-    if (data.length === 0) {
+    if (!data.length) {
 
         const empty = document.createElement("p");
 
         empty.className = "text-center text-muted";
-
         empty.textContent = "No users found.";
 
         userList.appendChild(empty);
@@ -273,130 +301,100 @@ function displayUsers(data) {
     data.forEach(user => {
 
         const card = document.createElement("div");
-
         card.className = "user-card";
 
-
-        // User information
         const info = document.createElement("div");
-
         info.className = "user-info";
 
-
         // Profile image
+
         const img = document.createElement("img");
 
-        img.alt = "User profile image";
-
-        img.src =
-            user.ImageURL ||
-            "https://placehold.co/55x55?text=User";
+        img.alt = `${user.Name || "User"} profile image`;
+        img.src = user.ImageURL || DEFAULT_IMAGE;
 
         img.onerror = function() {
-
-            this.src =
-                "https://placehold.co/55x55?text=User";
-
+            this.onerror = null;
+            this.src = DEFAULT_IMAGE;
         };
 
-
         // User details
-        const details = document.createElement("div");
 
+        const details = document.createElement("div");
         details.className = "user-details";
 
-
         const title = document.createElement("h6");
-
-        title.textContent = user.Name || "";
-
+        title.textContent = user.Name;
 
         const id = document.createElement("small");
-
-        id.textContent = `ID: ${user.UserID || ""}`;
-
+        id.textContent = `ID: ${user.UserID}`;
 
         const email = document.createElement("div");
-
-        email.textContent = user.Email || "";
-
+        email.textContent = user.Email;
 
         details.append(title, id, email);
 
         info.append(img, details);
 
-
         // Action buttons
-        const actions = document.createElement("div");
 
+        const actions = document.createElement("div");
         actions.className = "user-actions";
 
-
-        // Edit button
         const editButton = document.createElement("button");
 
+        editButton.type = "button";
         editButton.className = "btn btn-success btn-sm";
-
         editButton.textContent = "Edit";
 
         editButton.addEventListener("click", () => {
-
             editUser(user.UserID);
-
         });
 
-
-        // Delete button
         const deleteButton = document.createElement("button");
 
+        deleteButton.type = "button";
         deleteButton.className = "btn btn-danger btn-sm";
-
         deleteButton.textContent = "Delete";
 
         deleteButton.addEventListener("click", () => {
-
             deleteUser(user.UserID);
-
         });
-
 
         actions.append(editButton, deleteButton);
 
         card.append(info, actions);
 
         userList.appendChild(card);
-
     });
-
 }
 
-
 // =====================================
-// 7. EDIT USER
+// 10. EDIT USER
 // =====================================
 
 function editUser(userId) {
 
     const user = users.find(
-        item => item.UserID === userId
+        item => item.UserID === String(userId)
     );
 
-    if (!user) return;
+    if (!user) {
 
-    document.getElementById("userid").value =
-        user.UserID;
+        showMessage("User not found.", "warning");
 
-    document.getElementById("userid").disabled = true;
+        return;
+    }
 
-    document.getElementById("name").value =
-        user.Name;
+    userIdInput.value = user.UserID;
+    userIdInput.disabled = true;
 
-    document.getElementById("email").value =
-        user.Email;
+    nameInput.value = user.Name;
+    emailInput.value = user.Email;
 
-    document.getElementById("image").value = "";
+    imageInput.value = "";
 
-    editingUserId = userId;
+    editingUserId = user.UserID;
 
     submitBtn.textContent = "Update User";
 
@@ -406,19 +404,16 @@ function editUser(userId) {
         top: 0,
         behavior: "smooth"
     });
-
 }
 
-
 // =====================================
-// 8. CANCEL EDIT
+// 11. CANCEL EDIT
 // =====================================
 
 cancelEditBtn.addEventListener("click", resetForm);
 
-
 // =====================================
-// 9. DELETE USER
+// 12. DELETE USER
 // =====================================
 
 async function deleteUser(userId) {
@@ -440,19 +435,15 @@ async function deleteUser(userId) {
             }
         );
 
-        const result = await response.json();
-
-        if (!response.ok) {
-
-            throw new Error(
-                result.message || "Delete failed."
-            );
-
-        }
+        const result = await handleResponse(response);
 
         showMessage(
             result.message || "User deleted successfully."
         );
+
+        if (editingUserId === userId) {
+            resetForm();
+        }
 
         await getUsers();
 
@@ -465,60 +456,38 @@ async function deleteUser(userId) {
     } finally {
 
         showLoader(false);
-
     }
-
 }
 
-
 // =====================================
-// 10. SEARCH USERS
-// =====================================
-
-document.getElementById("search").addEventListener(
-    "input",
-    function() {
-
-        const value = this.value.toLowerCase();
-
-        const filteredUsers = users.filter(user => {
-
-            return (
-
-                (user.UserID || "")
-                    .toLowerCase()
-                    .includes(value) ||
-
-                (user.Name || "")
-                    .toLowerCase()
-                    .includes(value) ||
-
-                (user.Email || "")
-                    .toLowerCase()
-                    .includes(value)
-
-            );
-
-        });
-
-        displayUsers(filteredUsers);
-
-    }
-);
-
-
-// =====================================
-// 11. REFRESH USERS
+// 13. SEARCH USERS
 // =====================================
 
-document.getElementById("refreshBtn").addEventListener(
-    "click",
-    getUsers
-);
+searchInput.addEventListener("input", function() {
 
+    const value = this.value.trim().toLowerCase();
+
+    const filteredUsers = users.filter(user => {
+
+        return (
+            user.UserID.toLowerCase().includes(value) ||
+            user.Name.toLowerCase().includes(value) ||
+            user.Email.toLowerCase().includes(value)
+        );
+
+    });
+
+    displayUsers(filteredUsers);
+});
 
 // =====================================
-// 12. INITIAL LOAD
+// 14. REFRESH USERS
+// =====================================
+
+refreshBtn.addEventListener("click", getUsers);
+
+// =====================================
+// 15. INITIAL LOAD
 // =====================================
 
 getUsers();
